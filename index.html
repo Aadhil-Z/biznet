@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ANALOG TO ALGORITHM — BizNet Hackathon</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Share+Tech+Mono&family=VT323&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --purple-deep:#1a0033;
+  --purple-mid:#2d0057;
+  --purple-bright:#5a00a8;
+  --neon-pink:#ff2d9b;
+  --neon-cyan:#00f5ff;
+  --neon-green:#00ff88;
+  --neon-yellow:#ffee00;
+  --pixel-purple:#7b2fff;
+  --dark-bg:#0d001a;
+  --grid-pink:#ff1493;
+  --grid-purple:#8800cc;
+}
+
+html,body{
+  width:100%;height:100%;
+  overflow:hidden;
+  background:var(--dark-bg);
+  cursor:crosshair;
+}
+
+/* ═══════════════ SCANLINE OVERLAY ═══════════════ */
+.scanlines{
+  position:fixed;inset:0;z-index:900;pointer-events:none;
+  background:repeating-linear-gradient(
+    0deg,
+    transparent,transparent 2px,
+    rgba(0,0,0,0.18) 2px,rgba(0,0,0,0.18) 4px
+  );
+}
+
+/* CRT screen curve */
+.crt-overlay{
+  position:fixed;inset:0;z-index:901;pointer-events:none;
+  background:
+    radial-gradient(ellipse 120% 120% at 50% 50%, transparent 60%, rgba(0,0,10,0.7) 100%);
+}
+
+/* RGB aberration flash */
+.rgb-flash{
+  position:fixed;inset:0;z-index:902;pointer-events:none;
+  mix-blend-mode:screen;opacity:0;
+  background:linear-gradient(90deg,rgba(255,0,100,0.05),transparent 30%,rgba(0,245,255,0.05) 70%,transparent);
+  animation:rgbShift 8s linear infinite;
+}
+@keyframes rgbShift{
+  0%,100%{opacity:0;transform:translateX(0)}
+  48%{opacity:0}49%{opacity:1;transform:translateX(3px)}50%{opacity:0;transform:translateX(-2px)}51%{opacity:0}
+  73%{opacity:0}74%{opacity:0.6;transform:translateX(-3px)}75%{opacity:0}
+}
+
+/* ═══════════════ MAIN BG ═══════════════ */
+.bg-layer{
+  position:fixed;inset:0;z-index:0;
+  background:linear-gradient(180deg,
+    #0d001a 0%,
+    #1a0033 25%,
+    #2d0057 45%,
+    #1a0033 60%,
+    #0d001a 100%
+  );
+}
+
+/* Stars */
+.stars{position:fixed;inset:0;z-index:1;pointer-events:none;}
+.star{
+  position:absolute;border-radius:50%;
+  background:#fff;
+  animation:twinkle var(--d,2s) var(--delay,0s) ease-in-out infinite alternate;
+}
+@keyframes twinkle{0%{opacity:0.2;transform:scale(1)}100%{opacity:1;transform:scale(1.4)}}
+
+/* ═══════════════ PIXEL CLOUDS ═══════════════ */
+.clouds-layer{
+  position:fixed;top:0;left:0;right:0;height:38%;
+  z-index:2;pointer-events:none;
+  overflow:hidden;
+}
+
+/* pixel cloud drawn with box-shadow trick */
+.pcloud{
+  position:absolute;
+  width:8px;height:8px;
+  animation:cloudDrift linear infinite;
+}
+@keyframes cloudDrift{
+  from{transform:translateX(-200px)}
+  to{transform:translateX(calc(100vw + 200px))}
+}
+
+/* ═══════════════ SYNTHWAVE GRID FLOOR ═══════════════ */
+.grid-floor{
+  position:fixed;
+  bottom:0;left:0;right:0;
+  height:42%;
+  z-index:2;
+  perspective:400px;
+  overflow:hidden;
+}
+.grid-surface{
+  position:absolute;
+  bottom:0;left:-20%;right:-20%;
+  height:200%;
+  transform:rotateX(60deg);
+  transform-origin:bottom center;
+  background:
+    linear-gradient(0deg,
+      transparent calc(100% - 1px),
+      rgba(255,20,147,0.35) calc(100% - 1px)
+    ) 0 0 / 100% 40px,
+    linear-gradient(90deg,
+      transparent calc(100% - 1px),
+      rgba(136,0,204,0.3) calc(100% - 1px)
+    ) 0 0 / 60px 100%;
+  animation:gridScroll 2.5s linear infinite;
+}
+@keyframes gridScroll{
+  from{background-position:0 0,0 0}
+  to{background-position:0 40px,0 0}
+}
+
+/* Horizon glow */
+.horizon-glow{
+  position:fixed;
+  bottom:38%;left:0;right:0;
+  height:6px;
+  background:linear-gradient(90deg,transparent,var(--neon-pink),var(--pixel-purple),var(--neon-pink),transparent);
+  box-shadow:0 0 30px var(--neon-pink),0 0 80px rgba(255,45,155,0.4);
+  z-index:3;
+  animation:horizonPulse 2s ease-in-out infinite alternate;
+}
+@keyframes horizonPulse{
+  0%{box-shadow:0 0 20px var(--neon-pink),0 0 60px rgba(255,45,155,0.3)}
+  100%{box-shadow:0 0 50px var(--neon-pink),0 0 120px rgba(255,45,155,0.6),0 0 200px rgba(255,45,155,0.2)}
+}
+
+/* ═══════════════ WRAPPER ═══════════════ */
+.wrapper{
+  position:relative;z-index:10;
+  width:100%;height:100vh;
+  display:flex;flex-direction:column;
+  align-items:center;
+  padding:0;
+}
+
+/* ═══════════════ LOGO BAR ═══════════════ */
+.logo-bar{
+  width:100%;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 20px;
+  background:rgba(13,0,26,0.8);
+  border-bottom:2px solid var(--neon-pink);
+  box-shadow:0 2px 20px rgba(255,45,155,0.4);
+  flex-shrink:0;
+  position:relative;
+  z-index:20;
+}
+.logo-bar::after{
+  content:'';position:absolute;bottom:-4px;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--neon-cyan),transparent);
+  box-shadow:0 0 10px var(--neon-cyan);
+}
+.logo-bar img{
+  height:36px;width:auto;object-fit:contain;
+  filter:drop-shadow(0 0 6px rgba(0,245,255,0.4));
+}
+.logo-center{display:flex;align-items:center;gap:10px;}
+.sponsor-tag{
+  display:flex;flex-direction:column;align-items:center;gap:2px;
+  font-family:'Press Start 2P',monospace;font-size:5px;
+  color:var(--neon-cyan);letter-spacing:0.1em;
+}
+.sponsor-tag img{height:26px;filter:drop-shadow(0 0 8px rgba(0,245,255,0.5));}
+.logo-right{display:flex;align-items:center;gap:10px;}
+
+/* ═══════════════ MAIN CONTENT AREA ═══════════════ */
+.content-area{
+  flex:1;width:100%;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  position:relative;
+  padding:8px 16px 0;
+}
+
+/* ═══════════════ PRE-LAUNCH: BOOT SCREEN ═══════════════ */
+#bootScreen{
+  display:flex;flex-direction:column;
+  align-items:center;
+  gap:0;
+  width:100%;
+  max-width:900px;
+}
+
+/* The retro monitor frame */
+.monitor-wrap{
+  position:relative;
+  width:clamp(280px,55vw,560px);
+}
+
+.monitor-frame{
+  background:linear-gradient(135deg,#5a5a8a,#3a3a5a,#2a2a4a);
+  border-radius:12px 12px 4px 4px;
+  padding:16px 16px 10px;
+  box-shadow:
+    0 0 0 3px #1a1a2e,
+    0 0 30px rgba(123,47,255,0.4),
+    inset 0 2px 4px rgba(255,255,255,0.1);
+  position:relative;
+}
+
+/* Side vents on monitor */
+.monitor-vents{
+  position:absolute;left:-8px;top:40%;
+  display:flex;flex-direction:column;gap:4px;
+}
+.vent-line{width:6px;height:12px;background:#2a2a4a;border-radius:1px;}
+
+.monitor-screen{
+  background:#0d0020;
+  border:3px solid #111122;
+  border-radius:4px;
+  padding:clamp(12px,3vw,24px) clamp(14px,3vw,28px);
+  position:relative;
+  overflow:hidden;
+  min-height:clamp(160px,25vw,260px);
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  gap:10px;
+  box-shadow:
+    inset 0 0 40px rgba(0,0,0,0.8),
+    0 0 20px rgba(0,245,255,0.1);
+}
+
+/* Screen phosphor glow */
+.monitor-screen::before{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse 80% 60% at 50% 40%,rgba(0,255,136,0.04),transparent);
+  pointer-events:none;
+}
+
+.screen-header{
+  font-family:'Press Start 2P',monospace;
+  font-size:clamp(6px,1.2vw,9px);
+  color:var(--neon-cyan);
+  letter-spacing:0.08em;
+  text-align:center;
+  text-shadow:0 0 10px var(--neon-cyan);
+  line-height:1.8;
+}
+
+.screen-title{
+  font-family:'Press Start 2P',monospace;
+  font-size:clamp(12px,2.5vw,20px);
+  color:var(--neon-green);
+  text-align:center;
+  line-height:1.6;
+  text-shadow:
+    0 0 10px var(--neon-green),
+    0 0 30px rgba(0,255,136,0.5);
+  animation:screenFlicker 4s ease-in-out infinite;
+}
+@keyframes screenFlicker{
+  0%,98%,100%{opacity:1}
+  99%{opacity:0.7}
+}
+
+.screen-sub{
+  font-family:'VT323',monospace;
+  font-size:clamp(18px,3.5vw,30px);
+  color:var(--neon-pink);
+  letter-spacing:0.15em;
+  text-shadow:0 0 12px var(--neon-pink);
+  animation:subPulse 1.5s ease-in-out infinite alternate;
+}
+@keyframes subPulse{
+  from{text-shadow:0 0 8px var(--neon-pink),0 0 20px rgba(255,45,155,0.4)}
+  to{text-shadow:0 0 20px var(--neon-pink),0 0 50px rgba(255,45,155,0.7),0 0 80px rgba(255,45,155,0.3)}
+}
+
+/* Blinking cursor */
+.cursor-blink{
+  display:inline-block;width:12px;height:18px;
+  background:var(--neon-green);
+  animation:cursorBlink 0.7s step-end infinite;
+  vertical-align:middle;margin-left:4px;
+}
+@keyframes cursorBlink{0%,100%{opacity:1}50%{opacity:0}}
+
+/* THE BIG START BUTTON */
+.start-btn-wrap{
+  margin-top:16px;
+  display:flex;flex-direction:column;align-items:center;gap:12px;
+}
+
+.pixel-start-btn{
+  font-family:'Press Start 2P',monospace;
+  font-size:clamp(12px,2.5vw,18px);
+  color:#0d001a;
+  background:var(--neon-green);
+  border:none;
+  padding:clamp(14px,2.5vw,20px) clamp(30px,6vw,56px);
+  cursor:pointer;
+  position:relative;
+  letter-spacing:0.15em;
+  clip-path:polygon(4px 0%,calc(100% - 4px) 0%,100% 4px,100% calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,0% calc(100% - 4px),0% 4px);
+  box-shadow:
+    0 0 20px rgba(0,255,136,0.6),
+    0 0 60px rgba(0,255,136,0.3),
+    inset 0 -4px 0 rgba(0,0,0,0.3);
+  transition:all 0.1s;
+  animation:btnGlow 1.5s ease-in-out infinite alternate;
+  text-transform:uppercase;
+}
+
+@keyframes btnGlow{
+  from{box-shadow:0 0 20px rgba(0,255,136,0.6),0 0 60px rgba(0,255,136,0.3),inset 0 -4px 0 rgba(0,0,0,0.3)}
+  to{box-shadow:0 0 40px rgba(0,255,136,0.9),0 0 100px rgba(0,255,136,0.5),0 0 150px rgba(0,255,136,0.2),inset 0 -4px 0 rgba(0,0,0,0.3)}
+}
+
+.pixel-start-btn:hover{
+  background:#00ffaa;
+  transform:translateY(-3px);
+  box-shadow:0 6px 0 #007744,0 0 50px rgba(0,255,136,0.8),0 0 120px rgba(0,255,136,0.4);
+}
+.pixel-start-btn:active{
+  transform:translateY(2px);
+  box-shadow:0 2px 0 #007744,0 0 30px rgba(0,255,136,0.6);
+}
+
+.press-hint{
+  font-family:'VT323',monospace;
+  font-size:clamp(14px,2.5vw,20px);
+  color:var(--neon-pink);
+  letter-spacing:0.3em;
+  animation:hintBlink 1s step-end infinite;
+}
+@keyframes hintBlink{0%,100%{opacity:1}50%{opacity:0}}
+
+/* Monitor stand */
+.monitor-stand{
+  width:clamp(100px,20vw,200px);
+  height:clamp(12px,2vw,20px);
+  background:linear-gradient(135deg,#5a5a8a,#3a3a5a);
+  margin:0 auto;
+  clip-path:polygon(20% 0%,80% 0%,100% 100%,0% 100%);
+  box-shadow:0 4px 10px rgba(0,0,0,0.5);
+}
+.monitor-base{
+  width:clamp(160px,28vw,260px);
+  height:clamp(10px,1.5vw,14px);
+  background:linear-gradient(135deg,#4a4a7a,#2a2a4a);
+  margin:0 auto;
+  border-radius:4px;
+  box-shadow:0 4px 10px rgba(0,0,0,0.5);
+}
+
+/* ═══════════════ TITLE ABOVE MONITOR ═══════════════ */
+.event-header{
+  text-align:center;
+  margin-bottom:14px;
+}
+.biznet-presents{
+  font-family:'VT323',monospace;
+  font-size:clamp(18px,3.5vw,30px);
+  color:var(--neon-pink);
+  letter-spacing:0.4em;
+  text-transform:uppercase;
+  text-shadow:0 0 15px var(--neon-pink);
+  margin-bottom:2px;
+}
+.hackathon-name{
+  font-family:'Press Start 2P',monospace;
+  font-size:clamp(10px,2.2vw,17px);
+  color:var(--neon-cyan);
+  letter-spacing:0.12em;
+  line-height:1.5;
+  text-shadow:0 0 15px var(--neon-cyan),0 0 40px rgba(0,245,255,0.4);
+}
+
+/* ═══════════════ COUNTDOWN SCREEN ═══════════════ */
+#countdownScreen{
+  display:none;
+  flex-direction:column;
+  align-items:center;
+  gap:10px;
+  width:100%;
+  max-width:1000px;
+  animation:bootIn 0.5s steps(3) forwards;
+}
+@keyframes bootIn{
+  from{opacity:0;transform:scale(0.97)}
+  to{opacity:1;transform:scale(1)}
+}
+
+.cd-header{
+  font-family:'Press Start 2P',monospace;
+  font-size:clamp(7px,1.3vw,11px);
+  color:var(--neon-pink);
+  letter-spacing:0.2em;
+  text-transform:uppercase;
+  text-shadow:0 0 10px var(--neon-pink);
+  text-align:center;
+}
+
+/* The big pixel countdown display */
+.pixel-countdown{
+  display:flex;align-items:center;
+  gap:0;
+  background:#0d0020;
+  border:3px solid var(--neon-pink);
+  padding:clamp(16px,3vw,28px) clamp(20px,5vw,50px);
+  position:relative;
+  box-shadow:
+    0 0 30px rgba(255,45,155,0.4),
+    0 0 80px rgba(255,45,155,0.15),
+    inset 0 0 40px rgba(0,0,0,0.6);
+}
+
+/* Pixel corner decorations */
+.px-corner{
+  position:absolute;width:20px;height:20px;
+  border-color:var(--neon-cyan);border-style:solid;
+  box-shadow:0 0 8px var(--neon-cyan);
+}
+.px-corner.tl{top:-2px;left:-2px;border-width:3px 0 0 3px;}
+.px-corner.tr{top:-2px;right:-2px;border-width:3px 3px 0 0;}
+.px-corner.bl{bottom:-2px;left:-2px;border-width:0 0 3px 3px;}
+.px-corner.br{bottom:-2px;right:-2px;border-width:0 3px 3px 0;}
+
+/* Pixel decorative dots top/bottom */
+.px-dotrow{
+  position:absolute;left:24px;right:24px;
+  display:flex;justify-content:space-between;
+}
+.px-dotrow.top{top:-8px;}
+.px-dotrow.bot{bottom:-8px;}
+.px-dot{
+  width:10px;height:10px;
+  background:var(--neon-pink);
+  clip-path:polygon(0 0,100% 0,100% 100%,0 100%);
+  box-shadow:0 0 6px var(--neon-pink);
+}
+
+.cd-unit{
+  display:flex;flex-direction:column;
+  align-items:center;
+  min-width:clamp(70px,12vw,130px);
+}
+
+.cd-digits{
+  font-family:'Press Start 2P',monospace;
+  font-size:clamp(36px,7.5vw,82px);
+  line-height:1;
+  color:var(--neon-green);
+  text-shadow:
+    0 0 15px var(--neon-green),
+    0 0 40px rgba(0,255,136,0.5),
+    3px 3px 0 rgba(0,255,136,0.2);
+  transition:color 0.08s,text-shadow 0.08s;
+  letter-spacing:0.05em;
+  image-rendering:pixelated;
+}
+
+.cd-digits.tick{
+  color:var(--neon-cyan);
+  text-shadow:
+    0 0 20px var(--neon-cyan),
+    0 0 60px rgba(0,245,255,0.7),
+    0 0 100px rgba(0,245,255,0.3),
+    3px 3px 0 rgba(0,245,255,0.3);
+}
+
+.cd-label{
+  font-family:'Press Start 2P',monospace;
+  font-size:clamp(5px,0.9vw,8px);
+  color:var(--neon-pink);
+  letter-spacing:0.2em;
+  margin-top:6px;
+  text-shadow:0 0 6px var(--neon-pink);
+  text-transform:uppercase;
+}
+
+.cd-sep{
+  font-family:'Press Start 2P',monospace;
+  font-size:clamp(28px,6vw,66px);
+  color:var(--neon-pink);
+  line-height:1;
+  padding:0 2px;
+  margin-bottom:20px;
+  text-shadow:0 0 15px var(--neon-pink);
+  animation:sepBlink 1s step-end infinite;
+}
+@keyframes sepBlink{0%,100%{opacity:1}50%{opacity:0.1}}
+
+/* ═══════════════ PIXEL PROGRESS ═══════════════ */
+.pixel-progress-wrap{
+  width:clamp(300px,65vw,680px);
+  display:flex;flex-direction:column;gap:5px;
+}
+
+.pixel-progress-labels{
+  display:flex;justify-content:space-between;
+  font-family:'Press Start 2P',monospace;
+  font-size:clamp(5px,0.9vw,8px);
+  color:var(--neon-cyan);
+  letter-spacing:0.1em;
+}
+
+.pixel-progress-track{
+  height:16px;
+  background:#0d0020;
+  border:2px solid var(--neon-pink);
+  padding:2px;
+  box-shadow:0 0 10px rgba(255,45,155,0.3);
+  position:relative;
+  overflow:hidden;
+}
+
+.pixel-progress-fill{
+  height:100%;
+  background:repeating-linear-gradient(
+    90deg,
+    var(--neon-green) 0px,
+    var(--neon-green) 8px,
+    rgba(0,255,136,0.5) 8px,
+    rgba(0,255,136,0.5) 10px
+  );
+  width:100%;
+  transition:width 1s linear;
+  box-shadow:0 0 12px var(--neon-green);
+  position:relative;
+}
+
+/* Scanline over progress bar */
+.pixel-progress-fill::after{
+  content:'';
+  position:absolute;inset:0;
+  background:repeating-linear-gradient(
+    0deg,transparent,transparent 4px,
+    rgba(0,0,0,0.3) 4px,rgba(0,0,0,0.3) 6px
+  );
+}
+
+/* ═══════════════ STATUS ═══════════════ */
+.cd-status-row{
+  display:flex;align-items:center;justify-content:space-between;
+  width:clamp(300px,65vw,680px);
+  font-family:'VT323',monospace;
+  font-size:clamp(14px,2.5vw,20px);
+  letter-spacing:0.2em;
+}
+.cd-status-left{
+  display:flex;align-items:center;gap:8px;
+  color:var(--neon-green);
+  text-shadow:0 0 8px var(--neon-green);
+}
+.live-dot{
+  width:10px;height:10px;
+  background:var(--neon-green);
+  box-shadow:0 0 10px var(--neon-green),0 0 20px rgba(0,255,136,0.6);
+  animation:liveBlink 0.8s ease-in-out infinite alternate;
+}
+@keyframes liveBlink{
+  from{box-shadow:0 0 6px var(--neon-green)}
+  to{box-shadow:0 0 18px var(--neon-green),0 0 35px rgba(0,255,136,0.6)}
+}
+.cd-elapsed{color:var(--neon-cyan);text-shadow:0 0 8px var(--neon-cyan);}
+
+/* ═══════════════ CONTROLS ═══════════════ */
+.cd-controls{
+  display:flex;gap:12px;flex-wrap:wrap;justify-content:center;
+}
+
+.pixel-btn{
+  font-family:'Press Start 2P',monospace;
+  font-size:clamp(7px,1.2vw,10px);
+  padding:10px 22px;
+  border:2px solid;
+  background:transparent;cursor:pointer;
+  letter-spacing:0.15em;
+  text-transform:uppercase;
+  clip-path:polygon(3px 0%,calc(100% - 3px) 0%,100% 3px,100% calc(100% - 3px),calc(100% - 3px) 100%,3px 100%,0% calc(100% - 3px),0% 3px);
+  transition:all 0.1s;
+}
+.pixel-btn-pause{
+  color:var(--neon-yellow);border-color:var(--neon-yellow);
+  box-shadow:0 0 10px rgba(255,238,0,0.3);
+}
+.pixel-btn-pause:hover{
+  background:rgba(255,238,0,0.1);
+  box-shadow:0 0 20px rgba(255,238,0,0.5);
+}
+.pixel-btn-reset{
+  color:#555;border-color:#333;
+}
+.pixel-btn-reset:hover{color:#888;border-color:#555;}
+
+/* ═══════════════ CANVAS (particles) ═══════════════ */
+#pCanvas{position:fixed;inset:0;z-index:500;pointer-events:none;}
+
+/* ═══════════════ GLITCH REVEAL OVERLAY ═══════════════ */
+#glitchOverlay{
+  position:fixed;inset:0;z-index:800;
+  pointer-events:none;
+  display:none;
+}
+.glitch-bar{
+  position:absolute;left:0;right:0;height:4px;
+  animation:glitchBar 0.6s ease-out forwards;
+}
+@keyframes glitchBar{
+  0%{opacity:1;transform:scaleX(1.1)}
+  100%{opacity:0;transform:scaleX(0.8)}
+}
+
+/* ═══════════════ PIXEL EXPLOSION ═══════════════ */
+.pixel-exp{
+  position:fixed;
+  width:12px;height:12px;
+  z-index:700;pointer-events:none;
+  animation:pixelFly var(--dur,0.8s) ease-out forwards;
+}
+@keyframes pixelFly{
+  0%{opacity:1;transform:translate(0,0) scale(1)}
+  100%{opacity:0;transform:translate(var(--tx,0px),var(--ty,0px)) scale(0.2)}
+}
+
+/* ═══════════════ COMPLETE ═══════════════ */
+#completeScreen{
+  display:none;
+  flex-direction:column;
+  align-items:center;
+  gap:16px;
+  animation:fadeInUp 0.5s ease forwards;
+}
+@keyframes fadeInUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.complete-title{
+  font-family:'Press Start 2P',monospace;
+  font-size:clamp(14px,3vw,28px);
+  color:var(--neon-green);
+  text-align:center;
+  text-shadow:0 0 20px var(--neon-green),0 0 60px rgba(0,255,136,0.6);
+  letter-spacing:0.1em;
+  animation:completePulse 0.5s step-end infinite;
+}
+@keyframes completePulse{0%,100%{opacity:1}50%{opacity:0.5}}
+
+/* ═══════════════ FOOTER ═══════════════ */
+.footer-strip{
+  width:100%;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:8px 20px;
+  background:rgba(13,0,26,0.9);
+  border-top:2px solid var(--grid-purple);
+  flex-shrink:0;
+  box-shadow:0 -2px 20px rgba(136,0,204,0.4);
+}
+.footer-item{
+  font-family:'Press Start 2P',monospace;
+  font-size:clamp(6px,1.1vw,9px);
+  color:var(--neon-cyan);
+  text-shadow:0 0 8px var(--neon-cyan);
+  letter-spacing:0.1em;
+}
+.footer-item span{color:var(--neon-pink);}
+
+/* Floating pixel bits animation */
+.float-pixel{
+  position:fixed;
+  width:6px;height:6px;
+  background:var(--neon-purple,#7b2fff);
+  z-index:4;pointer-events:none;
+  animation:floatPx linear infinite;
+  opacity:0.5;
+}
+@keyframes floatPx{
+  0%{transform:translateY(100vh) rotate(0deg);opacity:0}
+  10%{opacity:0.6}
+  90%{opacity:0.4}
+  100%{transform:translateY(-10px) rotate(360deg);opacity:0}
+}
+</style>
+</head>
+<body>
+
+<!-- Canvas for particles -->
+<canvas id="pCanvas"></canvas>
+
+<!-- BG layers -->
+<div class="bg-layer"></div>
+<div class="stars" id="starsLayer"></div>
+<div class="clouds-layer" id="cloudsLayer"></div>
+<div class="grid-floor"><div class="grid-surface"></div></div>
+<div class="horizon-glow"></div>
+
+<!-- Overlays -->
+<div class="scanlines"></div>
+<div class="crt-overlay"></div>
+<div class="rgb-flash"></div>
+<div id="glitchOverlay"></div>
+
+<!-- Main -->
+<div class="wrapper">
+
+  <!-- LOGO BAR -->
+  <div class="logo-bar">
+    <div style="display:flex;align-items:center;gap:10px;">
+            <img src="https://8khr67gk04.ufs.sh/f/zIEzptvTrmK55iwz2z7pIDx7McjZTk2yFJA8KUlXbmGdYqO0" alt="BNY" onerror="this.style.display='none'"/>
+      <img src="https://8khr67gk04.ufs.sh/f/zIEzptvTrmK5F4VEVelxlBrjLu40hqWzMKiRQ2Gf9ondypCZ" alt="Amrita" onerror="this.style.display='none'"/>
+      <img src="https://8khr67gk04.ufs.sh/f/zIEzptvTrmK5xwfewqPCiZoGeH8dMkYNwP27U0q6lcb1FvIy" alt="Logo" onerror="this.style.display='none'"/>
+
+    </div>
+    <div class="logo-center">
+      <img src="https://8khr67gk04.ufs.sh/f/zIEzptvTrmK56wUFVK2QqncrtTY1p0IgOC4bjBGwVvPMd2lh" alt="BizNet" style="height:44px;" onerror="this.style.display='none'"/>
+    </div>
+    <div class="logo-right">
+      <div class="sponsor-tag">
+        <span>TITLE SPONSOR</span>
+      </div>
+            <img src="https://8khr67gk04.ufs.sh/f/zIEzptvTrmK5zuNxPyvTrmK5chlRLqFs6Cve4IQUgYifHSXb" alt="AACSB" onerror="this.style.display='none'"/>
+
+    </div>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content-area">
+
+    <!-- BOOT SCREEN -->
+    <div id="bootScreen">
+      <div class="event-header">
+        <div class="biznet-presents">&gt; BIZNET PRESENTS</div>
+        <div class="hackathon-name">ANALOG TO<br/>ALGORITHM</div>
+      </div>
+
+      <div class="monitor-wrap">
+        <div class="monitor-vents">
+          <div class="vent-line"></div><div class="vent-line"></div>
+          <div class="vent-line"></div><div class="vent-line"></div>
+        </div>
+        <div class="monitor-frame">
+          <div class="monitor-screen" id="monitorScreen">
+            <div class="screen-header" id="bootText">SYSTEM READY...</div>
+            <div class="screen-title">ANALOG TO<br/>ALGORITHM</div>
+            <div class="screen-sub">HACKATHON 2026</div>
+          </div>
+        </div>
+        <div class="monitor-stand"></div>
+        <div class="monitor-base"></div>
+      </div>
+
+      <div class="start-btn-wrap">
+        <button class="pixel-start-btn" id="startBtn" onclick="initLaunch()">▶ START</button>
+        <div class="press-hint">PRESS START TO LAUNCH COUNTDOWN</div>
+      </div>
+    </div>
+
+    <!-- COUNTDOWN -->
+    <div id="countdownScreen">
+      <div class="cd-header">&gt; HACKATHON COUNTDOWN // SYSTEM ACTIVE_</div>
+
+      <div class="pixel-countdown">
+        <div class="px-corner tl"></div><div class="px-corner tr"></div>
+        <div class="px-corner bl"></div><div class="px-corner br"></div>
+        <div class="px-dotrow top">
+          <div class="px-dot"></div><div class="px-dot"></div><div class="px-dot"></div>
+          <div class="px-dot"></div><div class="px-dot"></div>
+        </div>
+        <div class="px-dotrow bot">
+          <div class="px-dot"></div><div class="px-dot"></div><div class="px-dot"></div>
+          <div class="px-dot"></div><div class="px-dot"></div>
+        </div>
+
+        <div class="cd-unit">
+          <div class="cd-digits" id="cdH">24</div>
+          <div class="cd-label">HOURS</div>
+        </div>
+        <div class="cd-sep">:</div>
+        <div class="cd-unit">
+          <div class="cd-digits" id="cdM">00</div>
+          <div class="cd-label">MINS</div>
+        </div>
+        <div class="cd-sep">:</div>
+        <div class="cd-unit">
+          <div class="cd-digits" id="cdS">00</div>
+          <div class="cd-label">SECS</div>
+        </div>
+      </div>
+
+      <div class="pixel-progress-wrap">
+        <div class="pixel-progress-labels">
+          <span>LAUNCH</span>
+          <span id="cdPct">100%</span>
+          <span>HACKATHON DAY</span>
+        </div>
+        <div class="pixel-progress-track">
+          <div class="pixel-progress-fill" id="cdFill"></div>
+        </div>
+      </div>
+
+      <div class="cd-status-row">
+        <div class="cd-status-left">
+          <div class="live-dot" id="liveDot"></div>
+          <span id="cdStatus">LIVE // RUNNING</span>
+        </div>
+        <div class="cd-elapsed">ELAPSED: <span id="cdElapsed">00:00:00</span></div>
+      </div>
+
+      <div class="cd-controls">
+        <button class="pixel-btn pixel-btn-pause" id="pauseBtn" onclick="togglePause()">⏸ PAUSE</button>
+        <button class="pixel-btn pixel-btn-reset" onclick="hardReset()">↺ RESET</button>
+      </div>
+    </div>
+
+    <!-- COMPLETE -->
+    <div id="completeScreen">
+      <div class="complete-title">*** HACKATHON<br/>DAY IS HERE! ***</div>
+      <div style="font-family:'VT323',monospace;font-size:clamp(20px,4vw,36px);color:var(--neon-cyan);text-shadow:0 0 15px var(--neon-cyan);text-align:center;letter-spacing:0.2em;">
+        ANALOG → ALGORITHM<br/>BEGIN!
+      </div>
+    </div>
+
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer-strip">
+    <div class="footer-item"> <span>20TH & 21ST FEB 2026</span></div>
+    <div class="footer-item" style="color:var(--neon-green);text-shadow:0 0 8px var(--neon-green);">PRAGATI '26</div>
+    <div class="footer-item"><span>ASB, COIMBATORE</span></div>
+  </div>
+
+</div>
+
+<script>
+// ════════════════════════════
+// STARS
+// ════════════════════════════
+(function(){
+  const layer = document.getElementById('starsLayer');
+  for(let i=0;i<120;i++){
+    const s = document.createElement('div');
+    s.className = 'star';
+    const size = Math.random()*2.5+0.5;
+    s.style.cssText = `
+      left:${Math.random()*100}%;top:${Math.random()*55}%;
+      width:${size}px;height:${size}px;
+      --d:${1.5+Math.random()*3}s;--delay:${Math.random()*3}s;
+    `;
+    layer.appendChild(s);
+  }
+})();
+
+// ════════════════════════════
+// FLOATING PIXELS
+// ════════════════════════════
+(function(){
+  const cols = ['#7b2fff','#ff2d9b','#00f5ff','#00ff88','#ffee00'];
+  for(let i=0;i<25;i++){
+    const p = document.createElement('div');
+    p.className = 'float-pixel';
+    p.style.cssText = `
+      left:${Math.random()*100}%;
+      width:${4+Math.random()*8}px;height:${4+Math.random()*8}px;
+      background:${cols[Math.floor(Math.random()*cols.length)]};
+      animation-duration:${6+Math.random()*10}s;
+      animation-delay:${Math.random()*8}s;
+    `;
+    document.body.appendChild(p);
+  }
+})();
+
+// ════════════════════════════
+// PIXEL CLOUDS (box-shadow technique using canvas)
+// ════════════════════════════
+(function(){
+  const layer = document.getElementById('cloudsLayer');
+  const cloudColors = [
+    ['#6b00b0','#9900ff','#cc44ff'],
+    ['#cc0055','#ff2299','#ff88cc'],
+    ['#003388','#0055bb','#4499ff']
+  ];
+  const cloudShapes = [
+    // [x,y] pairs for pixel positions (each unit = 8px)
+    [[2,2],[3,2],[4,2],[1,1],[2,1],[3,1],[4,1],[5,1],[0,0],[1,0],[2,0],[3,0],[4,0],[5,0],[6,0]],
+    [[1,2],[2,2],[3,2],[4,2],[0,1],[1,1],[2,1],[3,1],[4,1],[5,1],[1,0],[2,0],[3,0],[4,0]],
+  ];
+
+  for(let c=0;c<4;c++){
+    const canvas = document.createElement('canvas');
+    canvas.width = 200; canvas.height = 80;
+    canvas.style.cssText = `position:absolute;top:${10+Math.random()*60}%;`;
+    const ctx = canvas.getContext('2d');
+    const palette = cloudColors[Math.floor(Math.random()*cloudColors.length)];
+    const shape = cloudShapes[Math.floor(Math.random()*cloudShapes.length)];
+    const px = 10;
+    shape.forEach(([x,y])=>{
+      const shade = palette[Math.min(y, palette.length-1)];
+      ctx.fillStyle = shade;
+      ctx.globalAlpha = 0.7 + Math.random()*0.3;
+      ctx.fillRect(x*px, (2-y)*px, px, px);
+    });
+    const wrap = document.createElement('div');
+    wrap.className = 'pcloud';
+    wrap.style.cssText = `
+      top:${5+Math.random()*55}%;
+      animation-duration:${20+Math.random()*25}s;
+      animation-delay:${-Math.random()*20}s;
+    `;
+    wrap.appendChild(canvas);
+    layer.appendChild(wrap);
+  }
+})();
+
+// ════════════════════════════
+// CANVAS PARTICLES
+// ════════════════════════════
+const pCanvas = document.getElementById('pCanvas');
+const pCtx = pCanvas.getContext('2d');
+pCanvas.width = window.innerWidth;
+pCanvas.height = window.innerHeight;
+window.addEventListener('resize', ()=>{
+  pCanvas.width = window.innerWidth;
+  pCanvas.height = window.innerHeight;
+});
+
+let particles = [];
+let particleRain = false;
+
+function Pixel(x,y,burst){
+  this.x = x;
+  this.y = y;
+  const px_cols = ['#00ff88','#ff2d9b','#00f5ff','#7b2fff','#ffee00','#ff6b35','#ffffff'];
+  this.color = px_cols[Math.floor(Math.random()*px_cols.length)];
+  this.size = burst ? (4+Math.random()*10) : (3+Math.random()*5);
+  const angle = burst ? Math.random()*Math.PI*2 : (Math.PI*1.5 + (Math.random()-0.5)*1.2);
+  const spd = burst ? (3+Math.random()*14) : (1.5+Math.random()*4);
+  this.vx = Math.cos(angle)*spd;
+  this.vy = Math.sin(angle)*spd;
+  this.gravity = burst ? 0.15 : 0.03;
+  this.life = burst ? (50+Math.random()*70) : (60+Math.random()*80);
+  this.maxLife = this.life;
+  this.isSquare = Math.random()>0.4;
+}
+Pixel.prototype.update = function(){
+  this.x += this.vx;
+  this.y += this.vy;
+  this.vy += this.gravity;
+  this.life--;
+};
+Pixel.prototype.draw = function(){
+  pCtx.save();
+  pCtx.globalAlpha = this.life/this.maxLife;
+  pCtx.fillStyle = this.color;
+  if(this.isSquare){
+    pCtx.fillRect(this.x, this.y, this.size, this.size);
+  } else {
+    pCtx.fillRect(this.x, this.y, this.size, this.size*2);
+  }
+  pCtx.restore();
+};
+
+function burstPixels(x,y,n){
+  for(let i=0;i<n;i++) particles.push(new Pixel(x,y,true));
+}
+
+function animPixels(){
+  pCtx.clearRect(0,0,pCanvas.width,pCanvas.height);
+  particles = particles.filter(p=>p.life>0);
+  particles.forEach(p=>{p.update();p.draw();});
+  if(particleRain && particles.length<300){
+    for(let i=0;i<4;i++){
+      particles.push(new Pixel(
+        Math.random()*pCanvas.width, -10, false
+      ));
+      particles[particles.length-1].vy = 1+Math.random()*2;
+      particles[particles.length-1].vx = (Math.random()-0.5)*2;
+      particles[particles.length-1].gravity = 0.05;
+    }
+  }
+  requestAnimationFrame(animPixels);
+}
+animPixels();
+
+// ════════════════════════════
+// BOOT SEQUENCE TYPEWRITER
+// ════════════════════════════
+const bootLines = [
+  'BIZNET OS v2.0.26',
+  'LOADING HACKATHON MODULE...',
+  'ANALOG CORES: DETECTED',
+  'ALGORITHM ENGINE: ONLINE',
+  '> SYSTEM READY...'
+];
+let bootIdx = 0;
+let charIdx = 0;
+let bootDone = false;
+
+function typeBoot(){
+  if(bootDone) return;
+  const el = document.getElementById('bootText');
+  if(bootIdx >= bootLines.length){
+    bootDone = true;
+    return;
+  }
+  const line = bootLines[bootIdx];
+  if(charIdx <= line.length){
+    el.innerHTML = line.slice(0,charIdx) + '<span class="cursor-blink"></span>';
+    charIdx++;
+    setTimeout(typeBoot, 55);
+  } else {
+    bootIdx++;
+    charIdx = 0;
+    setTimeout(typeBoot, 250);
+  }
+}
+setTimeout(typeBoot, 500);
+
+// ════════════════════════════
+// GLITCH EFFECT
+// ════════════════════════════
+function triggerGlitch(){
+  const overlay = document.getElementById('glitchOverlay');
+  overlay.style.display = 'block';
+  overlay.innerHTML = '';
+  const colors = ['#ff2d9b','#00f5ff','#7b2fff','#00ff88','#ffee00'];
+  for(let i=0;i<20;i++){
+    const bar = document.createElement('div');
+    bar.className = 'glitch-bar';
+    bar.style.cssText = `
+      top:${Math.random()*100}%;
+      height:${2+Math.random()*8}px;
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      opacity:${0.3+Math.random()*0.7};
+      animation-delay:${Math.random()*0.3}s;
+    `;
+    overlay.appendChild(bar);
+  }
+  setTimeout(()=>{ overlay.style.display='none'; overlay.innerHTML=''; }, 700);
+}
+
+// Spawn pixel explosion sprites
+function spawnPixelExplosion(x,y){
+  const cols = ['#00ff88','#ff2d9b','#00f5ff','#ffee00','#7b2fff','#fff'];
+  for(let i=0;i<40;i++){
+    const el = document.createElement('div');
+    el.className = 'pixel-exp';
+    const angle = Math.random()*Math.PI*2;
+    const dist = 80+Math.random()*200;
+    el.style.cssText = `
+      left:${x}px;top:${y}px;
+      width:${4+Math.random()*10}px;height:${4+Math.random()*10}px;
+      background:${cols[Math.floor(Math.random()*cols.length)]};
+      box-shadow:0 0 8px currentColor;
+      --tx:${Math.cos(angle)*dist}px;
+      --ty:${Math.sin(angle)*dist}px;
+      --dur:${0.5+Math.random()*0.8}s;
+      animation-delay:${Math.random()*0.2}s;
+    `;
+    document.body.appendChild(el);
+    setTimeout(()=>el.remove(), 1500);
+  }
+}
+
+// ════════════════════════════
+// COUNTDOWN LOGIC
+// ════════════════════════════
+const TOTAL = 24*60*60;
+let remaining = TOTAL;
+let elapsed = 0;
+let running = false;
+let paused = false;
+let cdInterval = null;
+
+function pad(n){ return String(n).padStart(2,'0'); }
+function fmtTime(s){
+  return `${pad(Math.floor(s/3600))}:${pad(Math.floor((s%3600)/60))}:${pad(s%60)}`;
+}
+
+function updateCD(){
+  const h=Math.floor(remaining/3600);
+  const m=Math.floor((remaining%3600)/60);
+  const s=remaining%60;
+  document.getElementById('cdH').textContent = pad(h);
+  document.getElementById('cdM').textContent = pad(m);
+  document.getElementById('cdS').textContent = pad(s);
+  const pct = Math.round((remaining/TOTAL)*100);
+  document.getElementById('cdFill').style.width = pct+'%';
+  document.getElementById('cdPct').textContent = pct+'%';
+  document.getElementById('cdElapsed').textContent = fmtTime(elapsed);
+
+  // tick flash
+  const sEl = document.getElementById('cdS');
+  sEl.classList.add('tick');
+  setTimeout(()=>sEl.classList.remove('tick'), 120);
+}
+
+// ════════════════════════════
+// LAUNCH
+// ════════════════════════════
+function initLaunch(){
+  const btn = document.getElementById('startBtn');
+  btn.disabled = true;
+  btn.textContent = 'LAUNCHING...';
+
+  // Burst from button
+  const r = btn.getBoundingClientRect();
+  const bx = r.left + r.width/2;
+  const by = r.top + r.height/2;
+  burstPixels(bx, by, 200);
+  spawnPixelExplosion(bx, by);
+
+  // Glitch flashes
+  triggerGlitch();
+  setTimeout(triggerGlitch, 250);
+  setTimeout(triggerGlitch, 500);
+
+  // Screen shake
+  let shakes = 0;
+  const shakeInterval = setInterval(()=>{
+    const tx = (Math.random()-0.5)*8;
+    const ty = (Math.random()-0.5)*6;
+    document.body.style.transform = `translate(${tx}px,${ty}px)`;
+    if(++shakes>10){ clearInterval(shakeInterval); document.body.style.transform=''; }
+  }, 60);
+
+  particleRain = true;
+
+  // Switch to countdown after delay
+  setTimeout(()=>{
+    document.getElementById('bootScreen').style.display = 'none';
+    const cd = document.getElementById('countdownScreen');
+    cd.style.display = 'flex';
+    triggerGlitch();
+    burstPixels(window.innerWidth/2, window.innerHeight/2, 150);
+
+    running = true;
+    updateCD();
+    cdInterval = setInterval(()=>{
+      if(remaining<=0){
+        clearInterval(cdInterval);
+        running=false;
+        document.getElementById('countdownScreen').style.display='none';
+        document.getElementById('completeScreen').style.display='flex';
+        burstPixels(window.innerWidth/2,window.innerHeight/2,400);
+        spawnPixelExplosion(window.innerWidth/2, window.innerHeight/2);
+        particleRain=true;
+        return;
+      }
+      remaining--;
+      elapsed++;
+      updateCD();
+    },1000);
+  }, 1200);
+}
+
+function togglePause(){
+  const btn = document.getElementById('pauseBtn');
+  const dot = document.getElementById('liveDot');
+  const st = document.getElementById('cdStatus');
+  if(!paused){
+    clearInterval(cdInterval);
+    paused=true;
+    btn.textContent='▶ RESUME';
+    dot.style.animation='none';
+    dot.style.background='#444';
+    st.textContent='PAUSED //';
+    particleRain=false;
+  } else {
+    paused=false;
+    btn.textContent='⏸ PAUSE';
+    dot.style.animation='';
+    dot.style.background='';
+    st.textContent='LIVE // RUNNING';
+    particleRain=true;
+    cdInterval=setInterval(()=>{
+      if(remaining<=0){clearInterval(cdInterval);return;}
+      remaining--;elapsed++;updateCD();
+    },1000);
+  }
+}
+
+function hardReset(){
+  clearInterval(cdInterval);
+  running=false;paused=false;
+  remaining=TOTAL;elapsed=0;
+  particleRain=false;
+  particles=[];
+  pCtx.clearRect(0,0,pCanvas.width,pCanvas.height);
+
+  document.getElementById('countdownScreen').style.display='none';
+  document.getElementById('completeScreen').style.display='none';
+  document.getElementById('bootScreen').style.display='flex';
+
+  const btn=document.getElementById('startBtn');
+  btn.disabled=false;btn.textContent='▶ START';
+  document.getElementById('pauseBtn').textContent='⏸ PAUSE';
+
+  bootIdx=0;charIdx=0;bootDone=false;
+  setTimeout(typeBoot,300);
+}
+
+// ════════════════════════════
+// RANDOM GLITCH TICKS
+// ════════════════════════════
+setInterval(()=>{
+  if(Math.random()>0.94) triggerGlitch();
+},3000);
+</script>
+</body>
+</html>
